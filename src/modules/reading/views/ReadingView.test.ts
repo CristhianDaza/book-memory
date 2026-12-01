@@ -344,6 +344,33 @@ describe('ReadingView', () => {
     expect((startPageInput.element as HTMLInputElement).value).toBe('0')
   })
 
+  it('initializes the start page from the routed book even when it was already selected', async () => {
+    mocks.routeQuery.bookId = 'book-1'
+    mocks.readingStore.hasActiveSession.value = false
+    mocks.readingStore.sessionBookId.value = null
+    mocks.readingStore.sessionStartedAt.value = null
+    mocks.readingStore.startPage.value = 0
+
+    mount(ReadingView, { global: { plugins: [makeI18n()] } })
+    await flushPromises()
+
+    expect(mocks.readingStore.startPage.value).toBe(12)
+    expect(mocks.readingStore.endPage.value).toBe(12)
+  })
+
+  it('preserves an active session and warns when its start page is behind saved progress', async () => {
+    mocks.routeQuery.bookId = 'book-1'
+    mocks.readingStore.startPage.value = 0
+
+    const wrapper = mount(ReadingView, { global: { plugins: [makeI18n()] } })
+    await flushPromises()
+
+    expect((wrapper.find('input[type="number"]').element as HTMLInputElement).value).toBe('0')
+    expect(wrapper.get('[role="alert"]').text()).toContain('saved progress (12)')
+    await wrapper.find('input[type="number"]').setValue('12')
+    expect(mocks.readingStore.setStartPage).toHaveBeenCalledWith(12)
+  })
+
   it('opens finish input empty with the current page as placeholder', async () => {
     const wrapper = mount(ReadingView, {
       global: {

@@ -472,6 +472,7 @@ export const es = {
     selectBookPlaceholder: 'Seleccionar libro',
     timer: 'Temporizador',
     startPage: 'Página inicial',
+    warningStartBeforeCurrent: 'La página inicial es menor que tu progreso guardado ({page}). Revísala para evitar registrar páginas de más; puedes corregirla incluso durante la sesión.',
     endPage: 'Página final',
     start: 'Iniciar',
     resume: 'Reanudar',

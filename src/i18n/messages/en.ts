@@ -472,6 +472,7 @@ export const en = {
     selectBookPlaceholder: 'Select book',
     timer: 'Timer',
     startPage: 'Start page',
+    warningStartBeforeCurrent: 'The start page is lower than your saved progress ({page}). Check it to avoid counting extra pages; you can correct it during the session.',
     endPage: 'End page',
     start: 'Start',
     resume: 'Resume',

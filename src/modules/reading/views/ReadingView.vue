@@ -92,6 +92,10 @@ const startPageInput = computed(() => {
   return String(startPage.value)
 })
 
+const startPageBehindProgress = computed(() =>
+  effectiveSessionBook.value !== null && startPage.value < effectiveSessionBook.value.currentPage,
+)
+
 const suggestedFinishEndPage = computed(() => {
   if (!effectiveSessionBook.value) return startPage.value
   return Math.max(startPage.value, effectiveSessionBook.value.currentPage)
@@ -147,7 +151,7 @@ async function loadContext() {
   }
 
   if (routeBookId.value) {
-    readingStore.setSelectedBook(routeBookId.value)
+    onSelectBook(routeBookId.value)
     return
   }
 
@@ -575,7 +579,6 @@ onMounted(async () => {
             {{ t('reading.lockedBookHint', { title: activeSessionBook.title }) }}
           </span>
         </label>
-
         <Transition
           v-if="effectiveSessionBook && (bookSelectionLockedByRoute || isSelectedBookAvailable)"
           name="bm-soft-swap"
@@ -639,6 +642,13 @@ onMounted(async () => {
             @input="readingStore.setStartPage(Number(($event.target as HTMLInputElement).value))"
           >
         </label>
+        <p
+          v-if="startPageBehindProgress"
+          class="mt-2 rounded-lg border border-(--app-danger) bg-(--app-danger-soft) p-2 text-xs text-(--app-danger)"
+          role="alert"
+        >
+          {{ t('reading.warningStartBeforeCurrent', { page: effectiveSessionBook?.currentPage }) }}
+        </p>
       </div>
 
       <div
