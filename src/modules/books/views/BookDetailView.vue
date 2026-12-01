@@ -22,7 +22,7 @@ import type { CreateBookMemoryInput } from '../../../types/memories'
 import type { ReadingSessionRecord } from '../../../types/reading'
 import { getReadingPlanInsights } from '../../../utils/readingPlan'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const booksStore = useBooksStore()
@@ -164,29 +164,43 @@ const remainingPages = computed(() => {
   return Math.max(0, book.value.totalPages - displayCurrentPage.value)
 })
 const validSessionsForPace = computed(() =>
-  sessions.value.filter((session) => (session.pagesRead ?? 0) > 0 && (session.durationSeconds ?? 0) > 0),
+  sessions.value.filter((session) => Number.isFinite(session.pagesRead) && (session.pagesRead ?? 0) > 0 && Number.isFinite(session.durationSeconds) && (session.durationSeconds ?? 0) > 0),
 )
 const totalPagesRead = computed(() =>
   validSessionsForPace.value.reduce((acc, session) => acc + Math.max(0, session.pagesRead ?? 0), 0),
 )
-const totalMinutesRead = computed(() =>
-  Math.floor(validSessionsForPace.value.reduce((acc, session) => acc + Math.max(0, session.durationSeconds ?? 0), 0) / 60),
+const totalReadingSeconds = computed(() =>
+  sessions.value.reduce((acc, session) => acc + (Number.isFinite(session.durationSeconds) ? Math.max(0, session.durationSeconds ?? 0) : 0), 0),
 )
-const minutesPerPage = computed(() => {
+const paceSeconds = computed(() =>
+  validSessionsForPace.value.reduce((acc, session) => acc + (session.durationSeconds ?? 0), 0),
+)
+const secondsPerPage = computed(() => {
   if (totalPagesRead.value <= 0) return null
-  return totalMinutesRead.value / totalPagesRead.value
+  return paceSeconds.value / totalPagesRead.value
 })
-const minutesPerPageDisplay = computed(() => {
-  if (minutesPerPage.value === null) return null
-  return (Math.round(minutesPerPage.value * 10) / 10).toFixed(1)
-})
-const minutesPerTenPagesDisplay = computed(() => {
-  if (minutesPerPage.value === null) return null
-  return (Math.round(minutesPerPage.value * 100) / 10).toFixed(1)
-})
-const estimatedRemainingMinutesDisplay = computed(() => {
-  if (minutesPerPage.value === null || remainingPages.value === null) return null
-  return (Math.round(remainingPages.value * minutesPerPage.value * 10) / 10).toFixed(1)
+function formatDuration(seconds: number): string {
+  let remaining = Math.max(0, Math.round(seconds))
+  const units = [
+    { unit: 'day', seconds: 86400 },
+    { unit: 'hour', seconds: 3600 },
+    { unit: 'minute', seconds: 60 },
+    { unit: 'second', seconds: 1 },
+  ] as const
+  const parts: string[] = []
+  for (const item of units) {
+    const amount = Math.floor(remaining / item.seconds)
+    remaining %= item.seconds
+    if (amount > 0) {
+      parts.push(new Intl.NumberFormat(locale.value, { style: 'unit', unit: item.unit, unitDisplay: 'long' }).format(amount))
+    }
+    if (parts.length === 2) break
+  }
+  return parts.length ? parts.join(' ') : new Intl.NumberFormat(locale.value, { style: 'unit', unit: 'second', unitDisplay: 'long' }).format(0)
+}
+const readingDates = computed(() => {
+  const dates = sessions.value.map((session) => formatDateInputValue(session.startedAt)).filter(Boolean).sort()
+  return { first: dates[0], last: dates[dates.length - 1], days: new Set(dates).size }
 })
 const visibleSessions = computed(() => sessions.value.slice(0, visibleSessionsCount.value))
 const canLoadMoreSessions = computed(() => sessions.value.length > visibleSessionsCount.value)
@@ -934,26 +948,41 @@ onMounted(async () => {
         >
           <h2 class="bm-eyebrow">{{ t('books.readingPaceTitle') }}</h2>
           <div class="bm-disclosure-body">
-            <p
-              v-if="minutesPerPageDisplay === null"
-              class="bm-muted text-sm"
-            >
-              {{ t('books.readingPaceNoData') }}
-            </p>
+            <p v-if="loadingSessions" class="bm-muted text-sm">{{ t('books.loadingSessions') }}</p>
+            <p v-else-if="sessions.length === 0" class="bm-muted text-sm">{{ t('books.readingInsightsEmpty') }}</p>
             <template v-else>
-              <p class="bm-muted text-sm">
-                {{ t('books.readingPaceMetric') }}: {{ minutesPerPageDisplay }} {{ t('books.readingPaceUnit') }}
-              </p>
-              <p class="bm-muted mt-1 text-sm">
-                {{ t('books.readingPaceTenPages') }}: {{ minutesPerTenPagesDisplay }} {{ t('books.readingMinutesUnit') }}
-              </p>
-              <p
-                v-if="estimatedRemainingMinutesDisplay !== null"
-                class="bm-muted mt-1 text-sm"
-              >
-                {{ t('books.readingPaceEstimatedRemaining') }}:
-                {{ estimatedRemainingMinutesDisplay }} {{ t('books.readingMinutesUnit') }}
-              </p>
+              <div class="grid gap-2 sm:grid-cols-2">
+                <div class="bm-subtle-panel p-3">
+                  <p class="bm-soft text-xs">{{ t('books.readingTotalTime') }}</p>
+                  <p class="mt-1 font-bold text-(--app-text)">{{ formatDuration(totalReadingSeconds) }}</p>
+                  <p class="bm-muted mt-1 text-xs">{{ t('books.readingTotalTimeHint') }}</p>
+                </div>
+                <div class="bm-subtle-panel p-3">
+                  <p class="bm-soft text-xs">{{ t('books.readingSessionsCount') }}</p>
+                  <p class="mt-1 font-bold text-(--app-text)">{{ sessions.length }}</p>
+                  <p v-if="readingDates.days" class="bm-muted mt-1 text-xs">{{ t('books.readingDaysCount', { count: readingDates.days }) }}</p>
+                </div>
+                <template v-if="secondsPerPage !== null">
+                  <div class="bm-subtle-panel p-3">
+                    <p class="bm-soft text-xs">{{ t('books.readingAveragePage') }}</p>
+                    <p class="mt-1 font-bold text-(--app-text)">{{ formatDuration(secondsPerPage) }}</p>
+                    <p class="bm-muted mt-1 text-xs">{{ t('books.readingPaceTenPages') }}: {{ formatDuration(secondsPerPage * 10) }}</p>
+                  </div>
+                  <div class="bm-subtle-panel p-3">
+                    <p class="bm-soft text-xs">{{ t('books.readingAverageSession') }}</p>
+                    <p class="mt-1 font-bold text-(--app-text)">{{ new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(totalPagesRead / validSessionsForPace.length) }} {{ t('books.readingPagesUnit') }}</p>
+                    <p class="bm-muted mt-1 text-xs">{{ t('books.readingPaceSample', { sessions: validSessionsForPace.length, pages: totalPagesRead }) }}</p>
+                  </div>
+                  <div v-if="remainingPages !== null" class="bm-subtle-panel p-3 sm:col-span-2">
+                    <p class="bm-soft text-xs">{{ t('books.readingPaceEstimatedRemaining') }}</p>
+                    <p class="mt-1 font-bold text-(--app-text)">{{ remainingPages === 0 ? t('books.readingNoRemaining') : formatDuration(secondsPerPage * remainingPages) }}</p>
+                    <p v-if="remainingPages > 0" class="bm-muted mt-1 text-xs">{{ t('books.readingRemainingHint', { pages: remainingPages }) }}</p>
+                  </div>
+                </template>
+              </div>
+              <p v-if="readingDates.first" class="bm-muted mt-3 text-xs">{{ t('books.readingPeriod', { first: readingDates.first, last: readingDates.last }) }}</p>
+              <p v-if="secondsPerPage === null" class="bm-muted mt-3 text-sm">{{ t('books.readingPaceNoData') }}</p>
+              <p class="bm-muted mt-3 text-xs">{{ t('books.readingInsightsHint') }}</p>
             </template>
           </div>
         </section>
