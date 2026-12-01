@@ -69,9 +69,10 @@ export interface LibraryBook {
   note: string | null
   readingPlan: ReadingPlan | null
   abandonedReason?: string | null
+  tags?: string[]
   createdAt?: unknown
   updatedAt?: unknown
 }
 
 export type LibraryBookMetadataUpdate = Pick<LibraryBook, 'totalPages' | 'currentPage' | 'status'> &
-  Partial<Pick<LibraryBook, 'coverUrl' | 'rating' | 'note' | 'readingPlan' | 'abandonedReason' | 'completedAt'>>
+  Partial<Pick<LibraryBook, 'coverUrl' | 'rating' | 'note' | 'readingPlan' | 'abandonedReason' | 'completedAt' | 'tags'>>

@@ -5,6 +5,7 @@ import {
   enqueueOfflineClearReadingState,
   enqueueOfflineSaveReadingState,
   enqueueOfflineStreakDay,
+  enqueueOfflineLibraryUpdateMetadata,
   getOfflineConflicts,
   getOfflineConflictCount,
   getOfflineQueueItems,
@@ -86,6 +87,15 @@ describe('offlineQueueService', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it('preserves book tags when replaying offline metadata changes', async () => {
+    enqueueOfflineLibraryUpdateMetadata('u1', {
+      bookId: 'b1', totalPages: 300, currentPage: 20, status: 'reading', tags: ['fantasía', 'releer'],
+    })
+    await replayOfflineQueue()
+    expect(updateLibraryBookMetadata).toHaveBeenCalledWith('u1', 'b1', expect.objectContaining({ tags: ['fantasía', 'releer'] }))
+    expect(getOfflineQueueCount()).toBe(0)
   })
 
   it('queues save and replays it', async () => {

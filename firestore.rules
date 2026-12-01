@@ -81,6 +81,7 @@ service cloud.firestore {
 
     function isValidLibraryBookUpdate() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+        'tags',
         'favorite',
         'currentPage',
         'totalPages',
@@ -91,6 +92,7 @@ service cloud.firestore {
         'updatedAt',
       ])
       && request.resource.data.updatedAt is timestamp
+      && (!('tags' in request.resource.data) || (request.resource.data.tags is list && request.resource.data.tags.size() <= 12))
       && (!('favorite' in request.resource.data) || request.resource.data.favorite is bool)
       && (!('currentPage' in request.resource.data) || isNonNegativeInt(request.resource.data.currentPage))
       && (!('totalPages' in request.resource.data) || isPositiveIntOrNull(request.resource.data.totalPages))

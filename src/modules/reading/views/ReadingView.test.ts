@@ -322,6 +322,18 @@ describe('ReadingView', () => {
     expect(mocks.routerPush).toHaveBeenCalledWith({ name: 'book-detail', params: { id: 'book-1' } })
   })
 
+  it('asks for a second confirmation before saving an unusually fast session', async () => {
+    const wrapper = mount(ReadingView, { global: { plugins: [makeI18n()] } })
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text().trim() === 'Finish')!.trigger('click')
+    await wrapper.findAll('input[type="number"]').at(-1)!.setValue('250')
+    await wrapper.findAll('button').find((button) => button.text().trim() === 'Confirm finish')!.trigger('click')
+    expect(mocks.enqueueOfflineFinishReadingSession).not.toHaveBeenCalled()
+    await wrapper.findAll('button').find((button) => button.text().trim() === 'Save anyway')!.trigger('click')
+    await flushPromises()
+    expect(mocks.enqueueOfflineFinishReadingSession).toHaveBeenCalledWith('user-1', expect.objectContaining({ pagesRead: 240 }))
+  })
+
   it('shows the current page in the start page input when it is zero', async () => {
     mocks.readingStore.hasActiveSession.value = false
     mocks.readingStore.running.value = false

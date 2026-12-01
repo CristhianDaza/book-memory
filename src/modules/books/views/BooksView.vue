@@ -45,6 +45,7 @@ const randomAnimationKey = ref(0)
 const randomAnimationTimeoutId = ref<number | null>(null)
 const randomConfirmButtonRef = ref<HTMLButtonElement | null>(null)
 const pendingBooksPage = ref(1)
+const selectedBookTag = ref('')
 const pendingBooksSectionRef = ref<HTMLElement | null>(null)
 
 const {
@@ -68,9 +69,11 @@ const { isAuthenticated } = storeToRefs(authStore)
 
 const mappedError = computed(() => (errorKey.value ? t(errorKey.value) : null))
 const hasSearchExecuted = computed(() => query.value.trim().length > 0)
+const bookTags = computed(() => [...new Set(library.value.flatMap((book) => book.tags ?? []))].sort())
 const pendingLibrary = computed(() => {
   const normalizedQuery = librarySearchQuery.value.trim().toLowerCase()
   const base = library.value.filter((book) => {
+    if (selectedBookTag.value && !(book.tags ?? []).includes(selectedBookTag.value)) return false
     if (showOnlyFavorites.value && !book.favorite) return false
     if (!(book.status === 'wishlist' || (includePausedInPendingBooks.value && book.status === 'paused'))) return false
     if (!normalizedQuery) return true
@@ -90,6 +93,7 @@ const paginatedPendingLibrary = computed(() => {
   const start = (pendingBooksPage.value - 1) * pageSize.value
   return pendingLibrary.value.slice(start, start + pageSize.value)
 })
+watch(selectedBookTag, () => { pendingBooksPage.value = 1 })
 const randomCandidates = computed(() =>
   filteredSortedLibrary.value.filter(
     (book) => book.status === 'wishlist' || (includePausedInRandom.value && book.status === 'paused'),
@@ -500,6 +504,13 @@ onBeforeUnmount(() => {
       </p>
 
       <div class="bm-toolbar grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(8rem,0.95fr)_minmax(14rem,1.4fr)_minmax(10rem,1fr)]">
+        <label class="bm-label grid gap-1">
+          <span>{{ t('books.bookTags') }}</span>
+          <select v-model="selectedBookTag" class="bm-select min-h-10 text-sm">
+            <option value="">{{ t('books.allBookTags') }}</option>
+            <option v-for="tag in bookTags" :key="tag" :value="tag">{{ tag }}</option>
+          </select>
+        </label>
         <label class="bm-label grid gap-1">
           <span>{{ t('books.favoritesFilter') }}</span>
           <span class="flex min-h-10 cursor-pointer items-center gap-2 rounded-[0.85rem] border border-(--app-border-strong) bg-(--app-surface-raised) px-3 text-sm text-(--app-text)">

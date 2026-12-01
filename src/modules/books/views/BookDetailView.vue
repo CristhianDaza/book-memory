@@ -21,6 +21,8 @@ import type { BookRating, ReadingPlan } from '../../../types/books'
 import type { CreateBookMemoryInput } from '../../../types/memories'
 import type { ReadingSessionRecord } from '../../../types/reading'
 import { getReadingPlanInsights } from '../../../utils/readingPlan'
+import { isUnusualSession, recentFinishEstimate } from '../../../utils/readingInsights'
+import { normalizeMemoryTags } from '../../../utils/memories'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -52,6 +54,7 @@ const formStatus = ref<'reading' | 'finished' | 'wishlist' | 'paused' | 'abandon
 const formCompletedAt = ref<string>('')
 const formRating = ref<BookRating | null>(null)
 const formNote = ref<string>('')
+const bookTagsInput = ref('')
 const formAbandonedReason = ref<string>('')
 const completedAtError = ref('')
 const editingStartedAsFinished = ref(false)
@@ -163,6 +166,7 @@ const remainingPages = computed(() => {
   if (!book.value?.totalPages) return null
   return Math.max(0, book.value.totalPages - displayCurrentPage.value)
 })
+const estimatedFinishDate = computed(() => recentFinishEstimate(sessions.value, remainingPages.value))
 const validSessionsForPace = computed(() =>
   sessions.value.filter((session) => Number.isFinite(session.pagesRead) && (session.pagesRead ?? 0) > 0 && Number.isFinite(session.durationSeconds) && (session.durationSeconds ?? 0) > 0),
 )
@@ -256,12 +260,34 @@ async function loadSessions() {
   loadingSessions.value = true
   try {
     sessions.value = await sessionsStore.ensureBookSessionsLoaded(book.value.id)
+    const requestedId = typeof route.query?.reviewSession === 'string' ? route.query.reviewSession : ''
+    const requested = sessions.value.find((session) => session.id === requestedId)
+    if (requested) {
+      activeTab.value = 'activity'
+      visibleSessionsCount.value = sessions.value.length
+      onStartEditSession(requested)
+    }
     await readingPlanHistoryStore.ensureHistoryLoaded()
-    visibleSessionsCount.value = 5
+    if (!requested) visibleSessionsCount.value = 5
   } catch {
     sessions.value = []
   } finally {
     loadingSessions.value = false
+  }
+}
+
+async function onSaveBookTags() {
+  if (!book.value) return
+  await booksStore.updateBookMetadata(book.value.id, {
+    totalPages: book.value.totalPages,
+    currentPage: book.value.currentPage,
+    status: book.value.status,
+    tags: normalizeMemoryTags(bookTagsInput.value),
+  }, { trackStreak: false })
+  if (booksStore.errorKey) notificationsStore.error(t(booksStore.errorKey))
+  else {
+    showQueuedFeedbackIfAny()
+    notificationsStore.success(t('books.tagsSaved'))
   }
 }
 
@@ -657,6 +683,7 @@ watch(
   () => book.value?.id,
   async () => {
     syncFormFromBook()
+    bookTagsInput.value = (book.value?.tags ?? []).join(', ')
     editMode.value = false
     editingStartedAsFinished.value = false
     await loadSessions()
@@ -779,6 +806,14 @@ onMounted(async () => {
                 :size="16"
               />
             </div>
+          </div>
+
+          <div class="bm-subtle-panel">
+            <label class="bm-label block">
+              {{ t('books.bookTags') }}
+              <input v-model="bookTagsInput" class="bm-input mt-1 text-sm" :placeholder="t('books.bookTagsPlaceholder')">
+            </label>
+            <button type="button" class="bm-button mt-2 text-sm" :disabled="isMetadataUpdating()" @click="onSaveBookTags">{{ t('books.saveTags') }}</button>
           </div>
 
           <div class="bm-subtle-panel">
@@ -981,6 +1016,8 @@ onMounted(async () => {
                 </template>
               </div>
               <p v-if="readingDates.first" class="bm-muted mt-3 text-xs">{{ t('books.readingPeriod', { first: readingDates.first, last: readingDates.last }) }}</p>
+              <p v-if="estimatedFinishDate" class="bm-muted mt-3 text-sm">{{ t('books.estimatedFinishDate', { date: new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(estimatedFinishDate) }) }}</p>
+              <p v-if="estimatedFinishDate" class="bm-muted mt-1 text-xs">{{ t('books.estimatedFinishHint') }}</p>
               <p v-if="secondsPerPage === null" class="bm-muted mt-3 text-sm">{{ t('books.readingPaceNoData') }}</p>
               <p class="bm-muted mt-3 text-xs">{{ t('books.readingInsightsHint') }}</p>
             </template>
@@ -1352,6 +1389,7 @@ onMounted(async () => {
                   </div>
                 </template>
                 <template v-else>
+                  <p v-if="isUnusualSession(session, sessions)" class="mb-1 font-bold text-(--app-warning)">{{ t('books.unusualSession') }}</p>
                   <p>{{ formatSessionDate(session.startedAt) }}</p>
                   <p>
                     {{ t('books.sessionPages') }}:

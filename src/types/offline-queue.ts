@@ -50,6 +50,7 @@ export interface QueuedLibraryMetadataPayload {
   note?: string | null
   readingPlan?: ReadingPlan | null
   abandonedReason?: string | null
+  tags?: string[]
 }
 
 export interface QueuedLibraryDeletePayload {

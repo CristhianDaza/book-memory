@@ -23,6 +23,7 @@ import { useStreakStore } from '../../../stores/streak'
 import type { BookRating } from '../../../types/books'
 import type { CreateBookMemoryInput } from '../../../types/memories'
 import { buildReadingPlanDayRecord } from '../../../utils/readingPlan'
+import { isUnusualSession } from '../../../utils/readingInsights'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -47,6 +48,7 @@ const saving = ref(false)
 const localError = ref<string | null>(null)
 const showFinishModal = ref(false)
 const finishEndPage = ref<string>('')
+const unusualConfirmed = ref(false)
 const bookSelectionLockedByRoute = ref(false)
 const showMemoryForm = ref(false)
 const showCompletionRatingModal = ref(false)
@@ -112,6 +114,13 @@ const finishEndPageWarning = computed(() => {
   if (finishEndPageNumber.value >= suggestedFinishEndPage.value) return ''
   return t('reading.warningEndBeforeCurrent', { page: suggestedFinishEndPage.value })
 })
+const unusualFinish = computed(() => isUnusualSession({
+  id: '__current__',
+  bookId: effectiveSessionBook.value?.id ?? '',
+  pagesRead: Math.max(0, finishEndPageNumber.value - startPage.value),
+  durationSeconds: elapsedSeconds.value,
+}, sessionsStore.allSessions ?? []))
+watch(finishEndPage, () => { unusualConfirmed.value = false })
 
 const remainingPages = computed(() => {
   if (!effectiveSessionBook.value?.totalPages) return null
@@ -226,6 +235,7 @@ function onOpenFinish() {
     return
   }
   finishEndPage.value = ''
+  unusualConfirmed.value = false
   showFinishModal.value = true
 }
 
@@ -437,6 +447,10 @@ async function finishSessionQueuedOffline(
 
 async function onConfirmFinish() {
   localError.value = null
+  if (unusualFinish.value && !unusualConfirmed.value) {
+    unusualConfirmed.value = true
+    return
+  }
   if (!effectiveSessionBook.value || !user.value?.uid) {
     localError.value = t('reading.errorNoBook')
     notificationsStore.error(localError.value)
@@ -535,6 +549,11 @@ async function onConfirmFinish() {
 onMounted(async () => {
   await readingStore.hydrateFromCloud()
   await loadContext()
+  try {
+    await sessionsStore.ensureSessionsLoaded?.()
+  } catch {
+    // Absolute pace checks still work when historical sessions cannot be loaded.
+  }
   await memoriesStore.ensureMemoriesLoaded()
 })
 </script>
@@ -802,7 +821,7 @@ onMounted(async () => {
       :open="showFinishModal"
       :title="t('reading.finishStepTitle')"
       :message="t('reading.finishStepSubtitle')"
-      :confirm-label="saving ? t('reading.savingSession') : t('reading.confirmFinish')"
+      :confirm-label="saving ? t('reading.savingSession') : unusualConfirmed ? t('reading.confirmUnusual') : t('reading.confirmFinish')"
       :cancel-label="t('reading.cancelFinish')"
       :value="finishEndPage"
       :input-label="t('reading.endPage')"
@@ -816,6 +835,9 @@ onMounted(async () => {
     >
       <template #details>
         <div class="bm-subtle-panel mt-3 text-sm">
+          <p v-if="unusualFinish" role="alert" class="mb-2 font-semibold text-(--app-warning)">
+            {{ t(unusualConfirmed ? 'reading.unusualConfirmHint' : 'reading.unusualHint') }}
+          </p>
           <p>
             {{ t('reading.remainingPages') }}:
             {{ remainingPages === null ? t('reading.unknownRemaining') : remainingPages }}

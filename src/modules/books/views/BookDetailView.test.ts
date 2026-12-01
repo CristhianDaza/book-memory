@@ -244,6 +244,15 @@ describe('BookDetailView reading pace', () => {
     expect(text).toContain('4 hours')
   })
 
+  it('saves normalized book tags through the existing metadata flow', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('input[placeholder="Fantasy, reread, recommendations"]').setValue('Fantasía, Releer, fantasía')
+    await wrapper.findAll('button').find((button) => button.text() === 'Save tags')!.trigger('click')
+    await flushPromises()
+    expect(mocks.updateBookMetadata).toHaveBeenCalledWith('book-1', expect.objectContaining({ tags: ['fantasía', 'releer'] }), { trackStreak: false })
+  })
+
   it('shows fallback when there are no valid sessions', async () => {
     mocks.sessionsByBook.value = [{ id: 's1', bookId: 'book-1', pagesRead: 0, durationSeconds: 0 }]
     mocks.ensureBookSessionsLoaded.mockResolvedValue(mocks.sessionsByBook.value)

@@ -162,4 +162,20 @@ describe('MemoriesView', () => {
       expect.objectContaining({ reviewStatus: 'reviewed', nextReviewAt: expect.any(Date) }),
     )
   })
+
+  it('reveals a due memory before recording a review', async () => {
+    vi.mocked(fetchMemories).mockResolvedValue([{
+      id: 'memory-1', bookId: 'book-1', kind: 'idea', content: 'The key idea', page: 8,
+      tags: [], favorite: false, reviewStatus: 'pending', nextReviewAt: new Date('2020-01-01'),
+    }])
+    const wrapper = mountView()
+    await flushPromises()
+    const review = wrapper.findAll('section').find((section) => section.text().includes('memories.reviewTodayTitle'))!
+    expect(review.text()).not.toContain('The key idea')
+    await review.find('button').trigger('click')
+    expect(review.text()).toContain('The key idea')
+    await review.findAll('button').find((button) => button.text().includes('memories.reviewRemembered'))!.trigger('click')
+    await flushPromises()
+    expect(updateMemory).toHaveBeenCalledWith('user-1', 'memory-1', expect.objectContaining({ reviewStatus: 'reviewed' }))
+  })
 })
