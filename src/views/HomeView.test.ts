@@ -90,6 +90,7 @@ describe('HomeView', () => {
       global: {
         plugins: [makeI18n()],
         stubs: {
+          WeeklyReadingCapsule: true,
           RouterLink: {
             props: ['to'],
             template: '<a><slot /></a>',

@@ -39,6 +39,7 @@ const manualCoverUrl = ref('')
 const showRandomPickerModal = ref(false)
 const selectedRandomBook = ref<LibraryBook | null>(null)
 const includePausedInRandom = ref(false)
+const preferPriorityInRandom = ref(false)
 const includePausedInPendingBooks = ref(false)
 const isAnimating = ref(false)
 const randomAnimationKey = ref(0)
@@ -94,11 +95,14 @@ const paginatedPendingLibrary = computed(() => {
   return pendingLibrary.value.slice(start, start + pageSize.value)
 })
 watch(selectedBookTag, () => { pendingBooksPage.value = 1 })
-const randomCandidates = computed(() =>
-  filteredSortedLibrary.value.filter(
+const randomCandidates = computed(() => {
+  const candidates = filteredSortedLibrary.value.filter(
     (book) => book.status === 'wishlist' || (includePausedInRandom.value && book.status === 'paused'),
-  ),
-)
+  )
+  if (!preferPriorityInRandom.value) return candidates
+  const best = Math.min(...candidates.map((book) => book.priority ?? 4))
+  return candidates.filter((book) => (book.priority ?? 4) === best)
+})
 const skeletonKeys = [1, 2, 3, 4, 5]
 const librarySkeletonKeys = [1, 2, 3, 4, 5, 6]
 
@@ -1076,6 +1080,11 @@ onBeforeUnmount(() => {
               @change="onToggleIncludePausedInRandom"
             >
             {{ t('books.includePausedInRandom') }}
+          </label>
+
+          <label class="mb-3 flex cursor-pointer items-center gap-2 text-sm text-(--app-text)">
+            <input v-model="preferPriorityInRandom" type="checkbox" @change="onToggleIncludePausedInRandom">
+            {{ t('extras.preferPriority') }}
           </label>
 
           <div

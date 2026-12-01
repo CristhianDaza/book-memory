@@ -46,6 +46,11 @@ function bookTitle(bookId: string): string {
   return booksById.value.get(bookId)?.title ?? t('memories.unknownBook')
 }
 
+function isFutureCompanion(memory: BookMemory): boolean {
+  const book = booksById.value.get(memory.bookId)
+  return Boolean(book && memory.page !== null && memory.page > book.currentPage && memory.tags.some((tag) => tag.startsWith('book:')))
+}
+
 function formatReviewDate(value: unknown): string {
   const date = toDate(value)
   if (!date) return t('memories.reviewNow')
@@ -273,7 +278,8 @@ onMounted(async () => {
             </button>
           </div>
 
-          <p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-(--app-text)">
+          <details v-if="isFutureCompanion(memory)" class="mt-3 text-sm"><summary>{{ t('extras.revealSpoiler') }}</summary><p class="whitespace-pre-line">{{ memory.content }}</p></details>
+          <p v-else class="mt-3 whitespace-pre-line text-sm leading-relaxed text-(--app-text)">
             {{ memory.content }}
           </p>
 

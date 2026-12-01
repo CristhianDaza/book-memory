@@ -74,12 +74,13 @@ export const useSessionsStore = defineStore('sessions', () => {
     return getSessionsForBook(bookId)
   }
 
-  async function createSession(payload: CreateReadingSessionInput): Promise<void> {
+  async function createSession(payload: CreateReadingSessionInput, options?: { trackStreak?: boolean }): Promise<void> {
     const authStore = useAuthStore()
     const uid = authStore.user?.uid
     if (!uid) return
     await createReadingSession(uid, payload)
     await refreshSessions()
+    if (options?.trackStreak === false) return
     try {
       const streakStore = useStreakStore()
       await streakStore.markTodayActivity('reading_session_finished')

@@ -9,6 +9,10 @@ import { useBookCompletionOverlay } from '../../../composables/useBookCompletion
 import IconButton from '../../../components/ui/IconButton.vue'
 import QuickMemoryForm from '../../memories/components/QuickMemoryForm.vue'
 import ReadingPlanCard from '../components/ReadingPlanCard.vue'
+import BookOrganizer from '../components/BookOrganizer.vue'
+import BookCompanion from '../components/BookCompanion.vue'
+import ManualReadingSession from '../components/ManualReadingSession.vue'
+import BookReadingRecap from '../components/BookReadingRecap.vue'
 import StatusBadge from '../../../components/ui/StatusBadge.vue'
 import StarRating from '../../../components/ui/StarRating.vue'
 import { useAuthStore } from '../../../stores/auth'
@@ -808,6 +812,9 @@ onMounted(async () => {
             </div>
           </div>
 
+          <BookOrganizer :book="book" />
+          <BookReadingRecap v-if="book.status === 'finished'" :book="book" :sessions="sessions" :memories="memoriesStore.getMemoriesForBook(book.id)" />
+
           <div class="bm-subtle-panel">
             <label class="bm-label block">
               {{ t('books.bookTags') }}
@@ -974,6 +981,8 @@ onMounted(async () => {
       </section>
 
       <div class="mt-5 grid gap-3">
+        <ManualReadingSession v-if="activeTab === 'activity'" :book="book" @saved="loadSessions" />
+        <BookCompanion v-if="activeTab === 'memories'" :book="book" />
         <section
           v-if="activeTab === 'activity'"
           id="book-panel-activity"
@@ -1081,7 +1090,8 @@ onMounted(async () => {
                   {{ t(`memories.kind_${memory.kind}`) }}
                   <template v-if="memory.page !== null">- {{ t('memories.pageShort', { page: memory.page }) }}</template>
                 </p>
-                <p class="bm-muted mt-1 line-clamp-3 whitespace-pre-line text-sm">{{ memory.content }}</p>
+                <details v-if="memory.page !== null && memory.page > displayCurrentPage && memory.tags.some((tag) => tag.startsWith('book:'))" class="bm-muted mt-1 text-sm"><summary>{{ t('extras.revealSpoiler') }}</summary>{{ memory.content }}</details>
+                <p v-else class="bm-muted mt-1 line-clamp-3 whitespace-pre-line text-sm">{{ memory.content }}</p>
               </li>
             </ul>
             <p

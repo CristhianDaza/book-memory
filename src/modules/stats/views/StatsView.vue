@@ -4,6 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../../../components/ui/PageHeader.vue'
 import SurfaceCard from '../../../components/ui/SurfaceCard.vue'
+import ReadingCalendar from '../components/ReadingCalendar.vue'
 import { useStatsStore } from '../../../stores/stats'
 import { useSessionsStore } from '../../../stores/sessions'
 import { isUnusualSession } from '../../../utils/readingInsights'
@@ -354,6 +355,7 @@ onMounted(async () => {
       </p>
 
       <template v-else>
+        <ReadingCalendar />
         <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           <article
             v-for="card in statCards"

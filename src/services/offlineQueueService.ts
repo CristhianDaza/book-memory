@@ -448,6 +448,9 @@ export async function replayOfflineQueue() {
             readingPlan: payload.readingPlan,
             abandonedReason: payload.abandonedReason,
             ...(payload.tags === undefined ? {} : { tags: payload.tags }),
+            ...(payload.seriesName === undefined ? {} : { seriesName: payload.seriesName }),
+            ...(payload.seriesOrder === undefined ? {} : { seriesOrder: payload.seriesOrder }),
+            ...(payload.priority === undefined ? {} : { priority: payload.priority }),
           }
           await updateLibraryBookMetadata(
             item.uid,

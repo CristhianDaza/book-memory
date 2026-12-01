@@ -158,6 +158,10 @@ function mountView() {
           name: 'ReadingPlanCard',
           template: '<div data-test="reading-plan-card">Reading plan card</div>',
         },
+        BookOrganizer: true,
+        BookCompanion: true,
+        ManualReadingSession: true,
+        BookReadingRecap: true,
         QuickMemoryForm: true,
         StatusBadge: true,
         StarRating: {

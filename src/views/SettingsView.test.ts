@@ -36,6 +36,7 @@ function mountSettingsView() {
     },
     global: {
       plugins: [makeI18n()],
+      stubs: { BookImporter: true },
     },
   })
 }
