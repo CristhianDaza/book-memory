@@ -8,6 +8,7 @@ import PageHeader from '../components/ui/PageHeader.vue'
 import StatusBadge from '../components/ui/StatusBadge.vue'
 import SurfaceCard from '../components/ui/SurfaceCard.vue'
 import StarRating from '../components/ui/StarRating.vue'
+import WeeklyReadingCapsule from '../components/WeeklyReadingCapsule.vue'
 import { useAuthStore } from '../stores/auth'
 import { useBooksStore } from '../stores/books'
 import { useReadingPlanHistoryStore } from '../stores/readingPlanHistory'
@@ -158,6 +159,8 @@ onUnmounted(() => {
         </RouterLink>
       </template>
     </PageHeader>
+
+    <WeeklyReadingCapsule v-if="!dashboardLoading" />
 
     <SurfaceCard class="bm-continue-panel">
       <div class="mb-3 flex items-center justify-between gap-2">

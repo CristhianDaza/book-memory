@@ -19,6 +19,8 @@ const { pageSize, pageSizeModel, pageSizeOptions, setPageSize } = useBooksPagina
 const { library, loadingLibrary, metadataUpdatingIds } = storeToRefs(booksStore)
 const finishedBooksPage = ref(1)
 const abandonedBooksPage = ref(1)
+const selectedBookTag = ref('')
+const bookTags = computed(() => [...new Set(library.value.flatMap((book) => book.tags ?? []))].sort())
 const finishedBooksSectionRef = ref<HTMLElement | null>(null)
 const abandonedBooksSectionRef = ref<HTMLElement | null>(null)
 
@@ -39,7 +41,7 @@ function toMillis(value: unknown): number {
 
 const finishedBooks = computed(() =>
   library.value
-    .filter((book) => book.status === 'finished')
+    .filter((book) => book.status === 'finished' && (!selectedBookTag.value || (book.tags ?? []).includes(selectedBookTag.value)))
     .sort((a, b) => {
       const bTime = toMillis(b.completedAt) || toMillis(b.updatedAt)
       const aTime = toMillis(a.completedAt) || toMillis(a.updatedAt)
@@ -49,7 +51,7 @@ const finishedBooks = computed(() =>
 )
 const abandonedBooks = computed(() =>
   library.value
-    .filter((book) => book.status === 'abandoned')
+    .filter((book) => book.status === 'abandoned' && (!selectedBookTag.value || (book.tags ?? []).includes(selectedBookTag.value)))
     .sort((a, b) => {
       const bTime = toMillis(b.updatedAt)
       const aTime = toMillis(a.updatedAt)
@@ -175,6 +177,13 @@ watch(pageSize, () => {
 
     <SurfaceCard>
       <div ref="finishedBooksSectionRef" class="bm-pagination-scroll-anchor" />
+      <label class="bm-label mb-3 block">
+        {{ t('books.bookTags') }}
+        <select v-model="selectedBookTag" class="bm-select mt-1 text-sm">
+          <option value="">{{ t('books.allBookTags') }}</option>
+          <option v-for="tag in bookTags" :key="tag" :value="tag">{{ tag }}</option>
+        </select>
+      </label>
       <p
         v-if="loadingLibrary"
         class="bm-muted text-sm"

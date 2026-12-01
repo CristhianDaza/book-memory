@@ -1381,7 +1381,13 @@ a {
 
 @media (min-width: 1024px) {
   .bm-book-grid {
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1280px) {
+  .bm-book-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 

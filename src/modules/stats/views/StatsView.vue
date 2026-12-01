@@ -4,11 +4,47 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PageHeader from '../../../components/ui/PageHeader.vue'
 import SurfaceCard from '../../../components/ui/SurfaceCard.vue'
+import ReadingCalendar from '../components/ReadingCalendar.vue'
 import { useStatsStore } from '../../../stores/stats'
+import { useSessionsStore } from '../../../stores/sessions'
+import { isUnusualSession } from '../../../utils/readingInsights'
+import { toDate } from '../../../utils/memories'
 import type { StatsActivityMetric, StatsActivityPoint, StatsRange } from '../../../types/stats'
 
 const { t, locale } = useI18n()
 const statsStore = useStatsStore()
+const sessionsStore = useSessionsStore()
+const reviewLimit = ref(6)
+const unusualSessions = computed(() => sessionsStore.allSessions.filter((session) => isUnusualSession(session, sessionsStore.allSessions)))
+const weeklyComparison = computed(() => {
+  const start = startOfWeek(new Date())
+  const previous = new Date(start)
+  previous.setDate(previous.getDate() - 7)
+  const end = new Date(start)
+  end.setDate(end.getDate() + 7)
+  let currentPages = 0
+  let previousPages = 0
+  for (const session of sessionsStore.allSessions) {
+    const date = toDate(session.startedAt)
+    if (!date || !Number.isFinite(session.pagesRead)) continue
+    const pages = Math.max(0, session.pagesRead ?? 0)
+    if (date >= start && date < end) currentPages += pages
+    else if (date >= previous && date < start) previousPages += pages
+  }
+  return { currentPages, previousPages }
+})
+const busiestWeekday = computed(() => {
+  const counts = Array.from({ length: 7 }, () => 0)
+  for (const session of sessionsStore.allSessions) {
+    const date = toDate(session.startedAt)
+    if (date && Number.isFinite(session.pagesRead)) counts[date.getDay()]! += Math.max(0, session.pagesRead ?? 0)
+  }
+  const max = Math.max(...counts)
+  if (max === 0) return null
+  return counts.map((count, index) => ({ count, index })).filter((entry) => entry.count === max)
+    .map((entry) => new Intl.DateTimeFormat(locale.value, { weekday: 'long' }).format(new Date(2026, 10, 29 + entry.index)))
+    .join(', ')
+})
 const {
   loading,
   errorKey,
@@ -262,6 +298,25 @@ onMounted(async () => {
       </template>
     </PageHeader>
 
+    <SurfaceCard v-if="!loading && !mappedError">
+      <h2 class="bm-section-title">{{ t('stats.weeklyComparison') }}</h2>
+      <p class="bm-muted mt-2 text-sm">{{ t('stats.weeklyComparisonValues', { current: weeklyComparison.currentPages, previous: weeklyComparison.previousPages }) }}</p>
+      <p v-if="busiestWeekday" class="bm-muted mt-1 text-sm">{{ t('stats.busiestWeekday', { day: busiestWeekday }) }}</p>
+      <p class="bm-muted mt-1 text-xs">{{ t('stats.weeklyComparisonHint') }}</p>
+    </SurfaceCard>
+
+    <SurfaceCard v-if="!loading && unusualSessions.length">
+      <h2 class="bm-section-title">{{ t('stats.reviewSessionsTitle') }}</h2>
+      <p class="bm-muted mt-1 text-sm">{{ t('stats.reviewSessionsHint') }}</p>
+      <ul class="mt-3 space-y-2">
+        <li v-for="session in unusualSessions.slice(0, reviewLimit)" :key="session.id" class="bm-subtle-panel flex flex-wrap items-center justify-between gap-2">
+          <span class="text-sm">{{ statsStore.getBookTitle(session.bookId) }} · {{ session.pagesRead }} {{ t('books.readingPagesUnit') }} · {{ Math.round((session.durationSeconds ?? 0) / 60) }} min</span>
+          <RouterLink class="bm-button text-xs" :to="{ name: 'book-detail', params: { id: session.bookId }, query: { reviewSession: session.id } }">{{ t('stats.reviewSessionAction') }}</RouterLink>
+        </li>
+      </ul>
+      <button v-if="reviewLimit < unusualSessions.length" type="button" class="bm-button mt-3" @click="reviewLimit += 6">{{ t('stats.reviewMore') }}</button>
+    </SurfaceCard>
+
     <SurfaceCard>
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="inline-flex rounded-xl border border-(--app-border) bg-(--app-surface-muted) p-1">
@@ -300,6 +355,7 @@ onMounted(async () => {
       </p>
 
       <template v-else>
+        <ReadingCalendar />
         <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
           <article
             v-for="card in statCards"

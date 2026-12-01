@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import PageHeader from '../components/ui/PageHeader.vue'
 import SurfaceCard from '../components/ui/SurfaceCard.vue'
 import AppearanceSettings from '../components/ui/AppearanceSettings.vue'
+import BookImporter from '../modules/books/components/BookImporter.vue'
 
 defineProps<{
   nextLocaleLabel: string
@@ -81,6 +82,7 @@ const currentLanguageLabel = computed(() =>
         </div>
 
         <div class="grid gap-3">
+          <BookImporter />
           <button
             type="button"
             class="bm-settings-action"

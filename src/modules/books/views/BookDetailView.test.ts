@@ -158,6 +158,10 @@ function mountView() {
           name: 'ReadingPlanCard',
           template: '<div data-test="reading-plan-card">Reading plan card</div>',
         },
+        BookOrganizer: true,
+        BookCompanion: true,
+        ManualReadingSession: true,
+        BookReadingRecap: true,
         QuickMemoryForm: true,
         StatusBadge: true,
         StarRating: {
@@ -236,9 +240,21 @@ describe('BookDetailView reading pace', () => {
 
     const text = wrapper.text()
     expect(text).toContain('Reading pace')
-    expect(text).toContain('Pace: 1.3 min/page')
-    expect(text).toContain('Time per 10 pages: 13.3 min')
-    expect(text).toContain('Estimated remaining time: 240.0 min')
+    expect(text).toContain('Total reading time')
+    expect(text).toContain('50 minutes')
+    expect(text).toContain('1 minute 20 seconds')
+    expect(text).toContain('Time per 10 pages: 13 minutes 20 seconds')
+    expect(text).toContain('Based on 30 pages from 2 sessions')
+    expect(text).toContain('4 hours')
+  })
+
+  it('saves normalized book tags through the existing metadata flow', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('input[placeholder="Fantasy, reread, recommendations"]').setValue('Fantasía, Releer, fantasía')
+    await wrapper.findAll('button').find((button) => button.text() === 'Save tags')!.trigger('click')
+    await flushPromises()
+    expect(mocks.updateBookMetadata).toHaveBeenCalledWith('book-1', expect.objectContaining({ tags: ['fantasía', 'releer'] }), { trackStreak: false })
   })
 
   it('shows fallback when there are no valid sessions', async () => {
@@ -249,7 +265,7 @@ describe('BookDetailView reading pace', () => {
     await flushPromises()
     await openActivityTab(wrapper)
 
-    expect(wrapper.text()).toContain('Not enough data yet.')
+    expect(wrapper.text()).toContain('Record a session with time and pages to calculate your pace.')
   })
 
   it('hides estimated remaining time when total pages are unknown', async () => {
@@ -265,8 +281,38 @@ describe('BookDetailView reading pace', () => {
     await openActivityTab(wrapper)
 
     const text = wrapper.text()
-    expect(text).toContain('Pace: 1.5 min/page')
-    expect(text).not.toContain('Estimated remaining time:')
+    expect(text).toContain('1 minute 30 seconds')
+    expect(text).not.toContain('Estimated remaining time')
+  })
+
+  it('shows accumulated time, distinct reading days, and finished status clearly', async () => {
+    mocks.activeBook.value = { ...mocks.activeBook.value!, status: 'finished', currentPage: 300 }
+    mocks.sessionsByBook.value = [
+      { id: 's1', bookId: 'book-1', pagesRead: 10, durationSeconds: 90000, startedAt: new Date(2026, 0, 2, 12) },
+      { id: 's2', bookId: 'book-1', pagesRead: 5, durationSeconds: 60, startedAt: new Date(2026, 1, 3, 12) },
+      { id: 's3', bookId: 'book-1', pagesRead: 0, durationSeconds: 30, startedAt: new Date(2026, 1, 3, 15) },
+    ]
+    mocks.ensureBookSessionsLoaded.mockResolvedValue(mocks.sessionsByBook.value)
+
+    const wrapper = mountView()
+    await flushPromises()
+    await openActivityTab(wrapper)
+
+    expect(wrapper.text()).toContain('1 day 1 hour')
+    expect(wrapper.text()).toContain('Different days with reading: 2')
+    expect(wrapper.text()).toContain('between 2026-01-02 and 2026-02-03')
+    expect(wrapper.text()).toContain('No pages remaining')
+  })
+
+  it('retains seconds when calculating a pace below one minute', async () => {
+    mocks.sessionsByBook.value = [{ id: 's1', bookId: 'book-1', pagesRead: 10, durationSeconds: 25 }]
+    mocks.ensureBookSessionsLoaded.mockResolvedValue(mocks.sessionsByBook.value)
+    const wrapper = mountView()
+    await flushPromises()
+    await openActivityTab(wrapper)
+
+    expect(wrapper.text()).toContain('3 seconds')
+    expect(wrapper.text()).toContain('Time per 10 pages: 25 seconds')
   })
 
   it('keeps start reading session action for books already in reading status', async () => {

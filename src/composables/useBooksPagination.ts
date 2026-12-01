@@ -1,10 +1,10 @@
 import { computed, readonly, ref } from 'vue'
 
-export const BOOKS_PAGE_SIZE_OPTIONS = [12, 24, 48] as const
+export const BOOKS_PAGE_SIZE_OPTIONS = [6, 12, 24, 48] as const
 export type BooksPageSize = (typeof BOOKS_PAGE_SIZE_OPTIONS)[number]
 
-const STORAGE_KEY = 'bookmemory-books-page-size'
-const DEFAULT_PAGE_SIZE: BooksPageSize = 12
+const STORAGE_KEY = 'bookmemory-books-page-size-v2'
+const DEFAULT_PAGE_SIZE: BooksPageSize = 6
 
 function isValidPageSize(value: number): value is BooksPageSize {
   return BOOKS_PAGE_SIZE_OPTIONS.includes(value as BooksPageSize)

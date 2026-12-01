@@ -247,7 +247,7 @@ describe('FinishedBooksView', () => {
     await wrapper.find('.bm-pagination-select').setValue('24')
     await flushPromises()
 
-    expect(localStorage.getItem('bookmemory-books-page-size')).toBe('24')
+    expect(localStorage.getItem('bookmemory-books-page-size-v2')).toBe('24')
     expect(wrapper.text()).toContain('Finished Book 1')
     expect(wrapper.text()).toContain('Abandoned Book 1')
   })

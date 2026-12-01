@@ -550,6 +550,10 @@ export const useBooksStore = defineStore('books', () => {
           rating: normalizedPayload.rating,
           note: normalizedPayload.note,
           abandonedReason: normalizedPayload.abandonedReason,
+          tags: normalizedPayload.tags,
+          seriesName: normalizedPayload.seriesName,
+          seriesOrder: normalizedPayload.seriesOrder,
+          priority: normalizedPayload.priority,
         }
         if (normalizedPayload.readingPlan !== undefined) {
           Object.assign(queuedPayload, { readingPlan: normalizedPayload.readingPlan })
@@ -571,6 +575,10 @@ export const useBooksStore = defineStore('books', () => {
                 note: previousBook.note,
                 readingPlan: previousBook.readingPlan ?? null,
                 abandonedReason: previousBook.abandonedReason ?? null,
+                tags: previousBook.tags ?? [],
+                seriesName: previousBook.seriesName ?? null,
+                seriesOrder: previousBook.seriesOrder ?? null,
+                priority: previousBook.priority ?? null,
               }
             : book,
         )

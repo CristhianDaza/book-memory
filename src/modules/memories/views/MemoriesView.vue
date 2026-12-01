@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { BookOpen, Check, Heart, RotateCcw, Trash2 } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '../../../components/ui/EmptyState.vue'
@@ -36,11 +36,19 @@ const {
 } = storeToRefs(memoriesStore)
 
 const firstBookId = computed(() => library.value[0]?.id ?? '')
+const reviewRevealed = ref(false)
+const nextReview = computed(() => dueMemories.value[0] ?? null)
+watch(() => nextReview.value?.id, () => { reviewRevealed.value = false })
 const booksById = computed(() => new Map(library.value.map((book) => [book.id, book])))
 const mappedError = computed(() => (errorKey.value ? t(errorKey.value) : null))
 
 function bookTitle(bookId: string): string {
   return booksById.value.get(bookId)?.title ?? t('memories.unknownBook')
+}
+
+function isFutureCompanion(memory: BookMemory): boolean {
+  const book = booksById.value.get(memory.bookId)
+  return Boolean(book && memory.page !== null && memory.page > book.currentPage && memory.tags.some((tag) => tag.startsWith('book:')))
 }
 
 function formatReviewDate(value: unknown): string {
@@ -68,11 +76,13 @@ async function onToggleFavorite(memory: BookMemory) {
 
 async function onRemembered(memoryId: string) {
   await memoriesStore.markRemembered(memoryId)
+  if (memoriesStore.errorKey) { notificationsStore.error(t(memoriesStore.errorKey)); return }
   notificationsStore.success(t('memories.rememberedSaved'))
 }
 
 async function onForgotten(memoryId: string) {
   await memoriesStore.markForgotten(memoryId)
+  if (memoriesStore.errorKey) { notificationsStore.error(t(memoriesStore.errorKey)); return }
   notificationsStore.info(t('memories.forgottenSaved'))
 }
 
@@ -98,6 +108,17 @@ onMounted(async () => {
         </StatusBadge>
       </template>
     </PageHeader>
+
+    <SurfaceCard v-if="nextReview">
+      <h2 class="bm-section-title">{{ t('memories.reviewTodayTitle') }}</h2>
+      <p class="bm-muted mt-1 text-sm">{{ t('memories.reviewTodayPrompt', { book: bookTitle(nextReview.bookId), page: nextReview.page ?? '—' }) }}</p>
+      <p v-if="reviewRevealed" class="bm-subtle-panel mt-3 whitespace-pre-line text-sm">{{ nextReview.content }}</p>
+      <button v-if="!reviewRevealed" type="button" class="bm-button mt-3" @click="reviewRevealed = true">{{ t('memories.revealMemory') }}</button>
+      <div v-else class="mt-3 flex flex-wrap gap-2">
+        <button type="button" class="bm-button bm-button-primary" @click="onRemembered(nextReview.id)">{{ t('memories.reviewRemembered') }}</button>
+        <button type="button" class="bm-button" @click="onForgotten(nextReview.id)">{{ t('memories.reviewForgotten') }}</button>
+      </div>
+    </SurfaceCard>
 
     <SurfaceCard>
       <QuickMemoryForm
@@ -257,7 +278,8 @@ onMounted(async () => {
             </button>
           </div>
 
-          <p class="mt-3 whitespace-pre-line text-sm leading-relaxed text-(--app-text)">
+          <details v-if="isFutureCompanion(memory)" class="mt-3 text-sm"><summary>{{ t('extras.revealSpoiler') }}</summary><p class="whitespace-pre-line">{{ memory.content }}</p></details>
+          <p v-else class="mt-3 whitespace-pre-line text-sm leading-relaxed text-(--app-text)">
             {{ memory.content }}
           </p>
 
