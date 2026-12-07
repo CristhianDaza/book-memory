@@ -28,6 +28,7 @@ import { useStreakStore } from './stores/streak'
 import { bookCompletionOverlay } from './composables/useBookCompletionOverlay'
 import { useReadingPlanReminders } from './composables/useReadingPlanReminders'
 import { useThemeSync } from './composables/useThemeSync'
+import { version } from '../package.json'
 
 const authStore = useAuthStore()
 const notificationsStore = useNotificationsStore()
@@ -73,7 +74,7 @@ const syncTone = computed<'success' | 'warning' | 'danger'>(() => {
   return 'success'
 })
 const currentYear = computed(() => new Date().getFullYear())
-const appVersion = computed(() => import.meta.env.VITE_APP_VERSION || 'v0.0.0')
+const appVersion = computed(() => `v${version}`)
 const primaryNavItems = computed(() => [
   {
     to: '/',
